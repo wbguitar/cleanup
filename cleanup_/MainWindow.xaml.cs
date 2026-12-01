@@ -45,7 +45,7 @@ namespace cleanup
                 var baseDir = string.IsNullOrEmpty(dir) ? root : dir;
                 if (!Directory.Exists(baseDir))
                     return Enumerable.Empty<string>();
-                var paths = Directory.GetDirectories(baseDir, string.Format("{0}*",file), SearchOption.TopDirectoryOnly);
+                var paths = Directory.GetDirectories(baseDir, string.Format("{0}*", file), SearchOption.TopDirectoryOnly);
                 return paths;
             });
 
@@ -62,25 +62,41 @@ namespace cleanup
         }
 
 
-        private void TbAuto_OnLostFocus(object sender, RoutedEventArgs e)
+        private async void TbAuto_OnLostFocus(object sender, RoutedEventArgs e)
         {
-            if (!Directory.Exists(TbAuto.Text))
-                return;
+            await doReload();
+        }
 
-            var dirs = Directory.GetDirectories(TbAuto.Text, "*", SearchOption.AllDirectories)
-                .Where(dir => System.IO.Path.GetFileName(dir) == "bin" || System.IO.Path.GetFileName(dir) == "obj")
-                .Select(dir => new CleanupPath()
-                { Enable = true, Path = dir });
+        public async Task doReload()
+        {
 
-            ThreadPool.QueueUserWorkItem((o) =>
+            IsEnabled = false;
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            try
             {
-                App.Current.Dispatcher.Invoke(() => ViewModel.Instance.Cleanup.Clear());
-                
-                foreach (var cp in dirs)
+                if (!Directory.Exists(TbAuto.Text))
+                    return;
+
+                var dirs = Directory.GetDirectories(TbAuto.Text, "*", SearchOption.AllDirectories)
+                    .Where(dir => System.IO.Path.GetFileName(dir) == "bin" || System.IO.Path.GetFileName(dir) == "obj")
+                    .Select(dir => new CleanupPath()
+                    { Enable = true, Path = dir });
+
+                ThreadPool.QueueUserWorkItem((o) =>
                 {
-                    App.Current.Dispatcher.Invoke(() => ViewModel.Instance.Cleanup.Add(cp));
-                }
-            });
+                    App.Current.Dispatcher.Invoke(() => ViewModel.Instance.Cleanup.Clear());
+
+                    foreach (var cp in dirs)
+                    {
+                        App.Current.Dispatcher.Invoke(() => ViewModel.Instance.Cleanup.Add(cp));
+                    }
+                });
+            }
+            finally
+            {
+                IsEnabled = true;
+            }
         }
 
         private void ButtonBase_OnClick(object sender, RoutedEventArgs e)
@@ -98,9 +114,14 @@ namespace cleanup
                 }
             }
         }
+
+        private async void btnReload_Click(object sender, RoutedEventArgs e)
+        {
+            await doReload();
+        }
     }
 
-    public class ViewModel: INotifyPropertyChanged
+    public class ViewModel : INotifyPropertyChanged
     {
         public static ViewModel Instance { get; private set; }
         static ViewModel() { Instance = new ViewModel(); }
@@ -112,7 +133,7 @@ namespace cleanup
             get { return root; }
             set { root = value; propChanged("Root"); }
         }
-        
+
 
 
         private ObservableCollection<CleanupPath> cleanup = new ObservableCollection<CleanupPath>();
@@ -152,7 +173,7 @@ namespace cleanup
 
         public override string ToString()
         {
-            return string.Format("{0}{1}", enable ? "on\t":"off\t", path);
+            return string.Format("{0}{1}", enable ? "on\t" : "off\t", path);
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
