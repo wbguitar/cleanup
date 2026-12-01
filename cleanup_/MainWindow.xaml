@@ -6,6 +6,7 @@
     xmlns:wpf="clr-namespace:WpfControls;assembly=WpfControls"
     xmlns:gif="http://wpfanimatedgif.codeplex.com"
     Title="MainWindow"
+    WindowStartupLocation="CenterScreen"
     Width="525"
     Height="350"
     DataContext="{x:Static local:ViewModel.Instance}">

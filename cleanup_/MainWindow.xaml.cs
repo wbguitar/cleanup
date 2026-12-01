@@ -30,6 +30,8 @@ namespace cleanup
         {
             InitializeComponent();
 
+            ViewModel.Instance.Root = Properties.Settings.Default.LastPath;
+
             ViewModel.Instance.Cleanup = new ObservableCollection<CleanupPath>()
             {
                 //new CleanupPath(){Enable = false, Path = "hello"},
@@ -77,6 +79,9 @@ namespace cleanup
             {
                 if (!Directory.Exists(TbAuto.Text))
                     return;
+
+                Properties.Settings.Default.LastPath = TbAuto.Text;
+                Properties.Settings.Default.Save();
 
                 var dirs = Directory.GetDirectories(TbAuto.Text, "*", SearchOption.AllDirectories)
                     .Where(dir => System.IO.Path.GetFileName(dir) == "bin" || System.IO.Path.GetFileName(dir) == "obj")
