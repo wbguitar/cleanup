@@ -34,5 +34,17 @@ namespace cleanup.Properties {
                 this["LastPath"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.SettingsSerializeAsAttribute(global::System.Configuration.SettingsSerializeAs.Xml)]
+        public global::System.Collections.Specialized.StringCollection HistoryPaths {
+            get {
+                return ((global::System.Collections.Specialized.StringCollection)(this["HistoryPaths"]));
+            }
+            set {
+                this["HistoryPaths"] = value;
+            }
+        }
     }
 }

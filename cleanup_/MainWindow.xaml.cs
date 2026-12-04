@@ -1,9 +1,12 @@
 ﻿using System;
+using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -106,6 +109,8 @@ namespace cleanup
 
         private void ButtonBase_OnClick(object sender, RoutedEventArgs e)
         {
+            SaveCurrentPathToHistory();
+
             foreach (var cleanupPath in ViewModel.Instance.Cleanup.Where(c => c.Enable).ToArray())
             {
                 try
@@ -123,6 +128,49 @@ namespace cleanup
         private async void btnReload_Click(object sender, RoutedEventArgs e)
         {
             await doReload();
+        }
+
+        private async void MenuHistory_OnClick(object sender, RoutedEventArgs e)
+        {
+            var historyWindow = new HistoryWindow(GetHistoryPaths())
+            {
+                Owner = this
+            };
+
+            var result = historyWindow.ShowDialog();
+            if (result == true && !string.IsNullOrWhiteSpace(historyWindow.SelectedPath))
+            {
+                ViewModel.Instance.Root = historyWindow.SelectedPath;
+                await doReload();
+            }
+        }
+
+        private IEnumerable<string> GetHistoryPaths()
+        {
+            var historyPaths = Properties.Settings.Default.HistoryPaths;
+            return historyPaths == null
+                ? Enumerable.Empty<string>()
+                : historyPaths.Cast<string>();
+        }
+
+        private void SaveCurrentPathToHistory()
+        {
+            var currentPath = (TbAuto.Text ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(currentPath))
+                return;
+
+            var historyPaths = Properties.Settings.Default.HistoryPaths;
+            if (historyPaths == null)
+            {
+                historyPaths = new StringCollection();
+                Properties.Settings.Default.HistoryPaths = historyPaths;
+            }
+
+            if (historyPaths.Cast<string>().Any(path => string.Equals(path, currentPath, StringComparison.OrdinalIgnoreCase)))
+                return;
+
+            historyPaths.Add(currentPath);
+            Properties.Settings.Default.Save();
         }
     }
 
@@ -187,6 +235,94 @@ namespace cleanup
         {
             if (PropertyChanged != null)
                 PropertyChanged(this, new PropertyChangedEventArgs(prop));
+        }
+    }
+
+    public class HistoryWindow : Window
+    {
+        private readonly List<string> allPaths;
+        private readonly TextBox tbFilter;
+        private readonly ListBox lstHistory;
+
+        public string SelectedPath { get; private set; }
+
+        public HistoryWindow(IEnumerable<string> historyPaths)
+        {
+            Title = "Cleanup history";
+            Width = 700;
+            Height = 450;
+            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+
+            allPaths = (historyPaths ?? Enumerable.Empty<string>())
+                .Where(p => !string.IsNullOrWhiteSpace(p))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(p => p)
+                .ToList();
+
+            var grid = new Grid { Margin = new Thickness(10) };
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            tbFilter = new TextBox
+            {
+                Margin = new Thickness(0, 0, 0, 10),
+                ToolTip = "Filtro (supporta * e ?)"
+            };
+            tbFilter.TextChanged += TbFilter_OnTextChanged;
+
+            lstHistory = new ListBox();
+            lstHistory.MouseDoubleClick += LstHistory_OnMouseDoubleClick;
+            Grid.SetRow(lstHistory, 1);
+
+            grid.Children.Add(tbFilter);
+            grid.Children.Add(lstHistory);
+
+            Content = grid;
+
+            ApplyFilter();
+        }
+
+        private void TbFilter_OnTextChanged(object sender, TextChangedEventArgs e)
+        {
+            ApplyFilter();
+        }
+
+        private void LstHistory_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            var selectedPath = lstHistory.SelectedItem as string;
+            if (string.IsNullOrWhiteSpace(selectedPath))
+                return;
+
+            SelectedPath = selectedPath;
+            DialogResult = true;
+            Close();
+        }
+
+        private void ApplyFilter()
+        {
+            var filter = tbFilter.Text;
+            IEnumerable<string> filtered;
+
+            if (string.IsNullOrWhiteSpace(filter))
+            {
+                filtered = allPaths;
+            }
+            else if (filter.Contains("*") || filter.Contains("?"))
+            {
+                filtered = allPaths.Where(path => WildcardMatch(path, filter));
+            }
+            else
+            {
+                filtered = allPaths.Where(path => path.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+
+            lstHistory.ItemsSource = filtered.ToList();
+        }
+
+        private static bool WildcardMatch(string input, string pattern)
+        {
+            var regexPattern = "^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$";
+            return Regex.IsMatch(input ?? string.Empty, regexPattern, RegexOptions.IgnoreCase);
         }
     }
 }

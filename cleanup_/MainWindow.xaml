@@ -12,6 +12,7 @@
     DataContext="{x:Static local:ViewModel.Instance}">
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="30" />
             <RowDefinition />
         </Grid.RowDefinitions>
@@ -19,7 +20,13 @@
             <ColumnDefinition />
         </Grid.ColumnDefinitions>
 
-        <DockPanel>
+        <Menu>
+            <MenuItem Header="Tools">
+                <MenuItem Header="History" Click="MenuHistory_OnClick" />
+            </MenuItem>
+        </Menu>
+
+        <DockPanel Grid.Row="1">
             <TextBlock
                 Margin="5,0"
                 VerticalAlignment="Center"
@@ -47,7 +54,7 @@
                 Text="{Binding Root}" />
         </DockPanel>
 
-        <ListView Grid.Row="1" ItemsSource="{Binding Cleanup}">
+        <ListView Grid.Row="2" ItemsSource="{Binding Cleanup}">
             <ListView.ItemTemplate>
                 <DataTemplate>
                     <StackPanel Height="25" Orientation="Horizontal">
@@ -62,7 +69,7 @@
         </ListView>
 
         <!-- Overlay che copre solo la ListView (Grid.Row="1") -->
-        <Grid Grid.Row="1"
+        <Grid Grid.Row="2"
               Background="White"
               Panel.ZIndex="99">
             <Grid.Style>
